@@ -38,8 +38,11 @@ jobs:
           npx cap add android
           cd android
           keytool -genkey -v -keystore release.keystore -alias mughamarati -keyalg RSA -keysize 2048 -validity 10000 -storepass 123456 -keypass 123456 -dname "CN=Mughamarati, OU=Kids, O=Mughamarati, L=Cairo, S=Cairo, C=EG"
+          chmod +x gradlew
           ./gradlew assembleRelease
-          $ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | tail -n 1)/apksigner sign --ks release.keystore --ks-pass pass:123456 --key-pass pass:123456 --out app-release-signed.apk app/build/outputs/apk/release/app-release-unsigned.apk
+          BUILD_TOOLS=$(ls -d ${ANDROID_SDK_ROOT:-$ANDROID_HOME}/build-tools/* | sort -V | tail -n 1)
+          "$BUILD_TOOLS/zipalign" -v -p 4 app/build/outputs/apk/release/app-release-unsigned.apk app-aligned.apk
+          "$BUILD_TOOLS/apksigner" sign --ks release.keystore --ks-pass pass:123456 --key-pass pass:123456 --out app-release-signed.apk app-aligned.apk
 
       - name: Upload Clean Signed APK
         uses: actions/upload-artifact@v4
