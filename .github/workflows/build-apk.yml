@@ -1,0 +1,48 @@
+name: Build Clean Signed APK
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Create Clean Capacitor Android App
+        run: |
+          mkdir app && cd app
+          npm init -y
+          npm install @capacitor/core @capacitor/cli @capacitor/android
+          npx cap init "Mughamarati" "com.moghamarati.kids.clean" --web-dir www
+          mkdir www && echo "<h1>Loading...</h1>" > www/index.html
+          node -e '
+            const fs = require("fs");
+            const cfg = {
+              appId: "com.moghamarati.kids.clean",
+              appName: "Mughamarati",
+              webDir: "www",
+              server: { url: "https://remix-untitled-5136.ai.studio", cleartext: true }
+            };
+            fs.writeFileSync("capacitor.config.json", JSON.stringify(cfg, null, 2));
+          '
+          npx cap add android
+          cd android
+          keytool -genkey -v -keystore release.keystore -alias mughamarati -keyalg RSA -keysize 2048 -validity 10000 -storepass 123456 -keypass 123456 -dname "CN=Mughamarati, OU=Kids, O=Mughamarati, L=Cairo, S=Cairo, C=EG"
+          ./gradlew assembleRelease
+          $ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | tail -n 1)/apksigner sign --ks release.keystore --ks-pass pass:123456 --key-pass pass:123456 --out app-release-signed.apk app/build/outputs/apk/release/app-release-unsigned.apk
+
+      - name: Upload Clean Signed APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: mughamarati-clean-signed-apk
+          path: app/android/app-release-signed.apk
